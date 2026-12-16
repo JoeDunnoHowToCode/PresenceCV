@@ -124,7 +124,7 @@ export default async function handler(req: any, res: any) {
       while (retries >= 0) {
         try {
           result = await ai.models.generateContent({
-            model: "gemini-2.5-flash",
+            model: "gemini-3.5-flash-lite",
             contents: [
               {
                 role: "user",
@@ -140,7 +140,6 @@ export default async function handler(req: any, res: any) {
               }
             ],
             config: {
-              temperature: 0.1, // Low temperature for consistent formatting
               responseMimeType: "application/json",
               responseSchema: {
                 type: Type.OBJECT,
