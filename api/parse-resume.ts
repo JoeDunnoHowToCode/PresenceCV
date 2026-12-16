@@ -224,6 +224,8 @@ export default async function handler(req: any, res: any) {
       parsedResult = JSON.parse(jsonStr);
     } catch (aiError: any) {
       console.error("Gemini Parsing failed:", aiError);
+      // A failed import doesn't use up the quota.
+      if (!isAdmin) await aiQuota.refund(uid);
       return res.status(500).json({ error: "Failed to parse resume with AI." });
     }
 
