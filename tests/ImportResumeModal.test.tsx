@@ -185,16 +185,18 @@ describe('ImportResumeModal - Security Fixes (Token-Based API)', () => {
   it('ignores a file dropped while another one is still being parsed', async () => {
     (useAuth as any).mockReturnValue({ user: { uid: 'normal_user' } });
     global.fetch = vi.fn().mockReturnValue(new Promise(() => {})); // the first import never finishes
+    // Opening the modal also requests /api/ai-quota, so count only the import requests.
+    const importRequests = () => (global.fetch as any).mock.calls.filter(([url]: [string]) => url === '/api/parse-resume');
 
     render(<ImportResumeModal isOpen={true} onClose={() => {}} onImport={() => {}} />);
 
     const file = new File(['dummy content'], 'resume.pdf', { type: 'application/pdf' });
     fireEvent.drop(screen.getByText(/drag and drop your file here/i), { dataTransfer: { files: [file] } });
-    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(importRequests()).toHaveLength(1));
 
     // Still false: the browser must not open the second file and leave the page mid-import.
     expect(fireEvent.drop(screen.getByText(/uploading your file/i), { dataTransfer: { files: [file] } })).toBe(false);
     await new Promise((resolve) => setTimeout(resolve, 50)); // long enough for a second request to go out
-    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(importRequests()).toHaveLength(1);
   });
 });
