@@ -132,6 +132,20 @@ describe('API Route: /api/parse-resume', () => {
     expect(aiQuota.refund).toHaveBeenCalledExactlyOnceWith('user_1');
   });
 
+  it('still reports the AI failure when giving the import back fails too', async () => {
+    const { aiQuota } = await import('../src/utils/aiQuota');
+    const { GoogleGenAI } = await import('@google/genai');
+    vi.mocked(GoogleGenAI).mockImplementationOnce(function () {
+      return { models: { generateContent: vi.fn().mockRejectedValue(Object.assign(new Error('bad file'), { status: 400 })) } } as never;
+    });
+    vi.mocked(aiQuota.refund).mockRejectedValueOnce(new Error('Upstash unreachable'));
+    mockVerifyIdToken.mockResolvedValueOnce({ uid: 'user_1' });
+
+    await handler(req, res);
+
+    expect(res.json).toHaveBeenCalledWith({ error: 'Failed to parse resume with AI.' });
+  });
+
   it('does not count a request that never reaches the AI (no file, or no server key)', async () => {
     const { aiQuota } = await import('../src/utils/aiQuota');
     mockVerifyIdToken.mockResolvedValue({ uid: 'user_1' });
