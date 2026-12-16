@@ -206,7 +206,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({ isOpen, on
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => {
                   e.preventDefault();
-                  handleFile(e.dataTransfer.files[0]);
+                  if (!isUploading) handleFile(e.dataTransfer.files[0]);
                 }}
               >
                 {isUploading ? (
