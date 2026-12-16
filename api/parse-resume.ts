@@ -15,6 +15,7 @@
  *   signed-in account has used its 5 imports in the current 24-hour window
  *   (src/utils/aiQuota.ts); accounts listed in admins/{uid} are not counted.
  *   Failed imports don't count: the quota is taken just before the AI call and given back if it fails
+ * - Returns 422 { error: "UNREADABLE_FILE" } when the AI cannot open the file; other AI failures return 500
  * - Body size limit: 4MB (Vercel's hard limit is 4.5MB)
  *
  * AI Prompt:
@@ -226,6 +227,10 @@ export default async function handler(req: any, res: any) {
       console.error("Gemini Parsing failed:", aiError);
       // A failed import doesn't use up the quota.
       if (!isAdmin) await aiQuota.refund(uid).catch((err) => console.error("AI-import refund failed:", err));
+      // What Google says about a corrupt, empty or password-protected file. Other 400s (a bad API key, say) are our fault.
+      if (aiError?.status === 400 && /document has no pages|contains an invalid argument/i.test(aiError.message)) {
+        return res.status(422).json({ error: "UNREADABLE_FILE" });
+      }
       return res.status(500).json({ error: "Failed to parse resume with AI." });
     }
 
