@@ -162,4 +162,41 @@ describe('ImportResumeModal - Security Fixes (Token-Based API)', () => {
       ).toBeInTheDocument();
     });
   });
+
+  // ── Drag and drop ──────────
+  it('imports a file dropped on the upload area', async () => {
+    (useAuth as any).mockReturnValue({ user: { uid: 'normal_user' } });
+    const onImportMock = vi.fn();
+    const parsed = { profile: { name: 'Dropped User' }, contactItems: [], experience: [], education: [], skills: [] };
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => parsed });
+
+    render(<ImportResumeModal isOpen={true} onClose={() => {}} onImport={onImportMock} />);
+
+    const file = new File(['dummy content'], 'resume.pdf', { type: 'application/pdf' });
+    const dropzone = screen.getByText(/drag and drop your file here/i);
+
+    // fireEvent returns false when the default was prevented; otherwise the browser opens the file instead.
+    expect(fireEvent.dragOver(dropzone, { dataTransfer: { files: [file] } })).toBe(false);
+    expect(fireEvent.drop(dropzone, { dataTransfer: { files: [file] } })).toBe(false);
+
+    await waitFor(() => expect(onImportMock).toHaveBeenCalledWith(parsed));
+  });
+
+  it('ignores a file dropped while another one is still being parsed', async () => {
+    (useAuth as any).mockReturnValue({ user: { uid: 'normal_user' } });
+    global.fetch = vi.fn().mockReturnValue(new Promise(() => {})); // the first import never finishes
+    // Opening the modal also requests /api/ai-quota, so count only the import requests.
+    const importRequests = () => (global.fetch as any).mock.calls.filter(([url]: [string]) => url === '/api/parse-resume');
+
+    render(<ImportResumeModal isOpen={true} onClose={() => {}} onImport={() => {}} />);
+
+    const file = new File(['dummy content'], 'resume.pdf', { type: 'application/pdf' });
+    fireEvent.drop(screen.getByText(/drag and drop your file here/i), { dataTransfer: { files: [file] } });
+    await waitFor(() => expect(importRequests()).toHaveLength(1));
+
+    // Still false: the browser must not open the second file and leave the page mid-import.
+    expect(fireEvent.drop(screen.getByText(/uploading your file/i), { dataTransfer: { files: [file] } })).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 50)); // long enough for a second request to go out
+    expect(importRequests()).toHaveLength(1);
+  });
 });

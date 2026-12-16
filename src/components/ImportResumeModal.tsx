@@ -125,8 +125,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({ isOpen, on
   const usedUp = quota?.resetAt != null && quota.remaining === 0;
   const uploadDisabled = isUploading || usedUp;
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleFile = async (file: File | undefined) => {
     if (!file) return;
 
     // Validate size (max 3MB for Vercel Free Tier compatibility)
@@ -290,6 +289,12 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({ isOpen, on
                   uploadDisabled ? 'border-[#eceae4] bg-black/5' : 'border-[#eceae4] bg-white hover:bg-black/5 hover:border-[#1c1c1c]/20 cursor-pointer '
                 }`}
                 onClick={() => !uploadDisabled && fileInputRef.current?.click()}
+                // preventDefault on both events: otherwise the browser opens the dropped file itself
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (!uploadDisabled) handleFile(e.dataTransfer.files[0]);
+                }}
               >
                 {isUploading ? (
                   <div className="flex flex-col items-center gap-3">
@@ -317,7 +322,7 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({ isOpen, on
                   className="hidden" 
                   accept=".pdf,image/png,image/jpeg" 
                   disabled={usedUp}
-                  onChange={handleFileChange}
+                  onChange={(e) => handleFile(e.target.files?.[0])}
                 />
               </div>
 

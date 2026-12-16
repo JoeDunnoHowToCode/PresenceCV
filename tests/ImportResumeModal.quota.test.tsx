@@ -96,6 +96,19 @@ describe('ImportResumeModal - AI-import quota', () => {
     expect(fileInput).not.toBeDisabled();
   });
 
+  it('ignores a dropped file when the imports are used up', async () => {
+    mockApi({ remaining: 0, limit: 5, resetAt: NOW + 60_000 });
+    render(<ImportResumeModal isOpen={true} onClose={() => {}} onImport={() => {}} />);
+    await screen.findByText(/No AI imports left/);
+
+    const file = new File(['%PDF'], 'resume.pdf', { type: 'application/pdf' });
+    // false: the default is still prevented, so the browser does not open the file instead.
+    expect(fireEvent.drop(screen.getByText(en.importModal.dropzoneText), { dataTransfer: { files: [file] } })).toBe(false);
+
+    await new Promise((resolve) => setTimeout(resolve, 50)); // long enough for a request to go out
+    expect(global.fetch).not.toHaveBeenCalledWith('/api/parse-resume', expect.anything());
+  });
+
   it('turns a 429 from the import into the used-up countdown instead of showing the raw error', async () => {
     const resetAt = NOW + 90_000;
     global.fetch = vi.fn(async (url: string) => (url === '/api/ai-quota'
