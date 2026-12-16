@@ -52,6 +52,14 @@ export function createAiQuota(store: QuotaStore | null, now: () => number = Date
       return { allowed: true, remaining: AI_IMPORT_LIMIT - count, limit: AI_IMPORT_LIMIT, resetAt };
     },
 
+    // Takes back one consume() when the import failed. The 24-hour window keeps running.
+    async refund(uid: string): Promise<void> {
+      if (!store) return;
+      const key = keyFor(uid);
+      // Below 0: the window ended during the import, so there was nothing left to give back.
+      if (await store.decr(key) < 0) await store.incr(key);
+    },
+
     async status(uid: string): Promise<QuotaState> {
       if (!store) return noStoreState();
       const key = keyFor(uid);

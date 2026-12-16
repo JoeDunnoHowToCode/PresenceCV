@@ -6,6 +6,7 @@ vi.mock('../src/utils/aiQuota', () => ({
   aiQuota: {
     consume: vi.fn().mockResolvedValue({ allowed: true, remaining: 4, limit: 5, resetAt: Date.now() + 86400000 }),
     status: vi.fn(),
+    refund: vi.fn().mockResolvedValue(undefined),
   }
 }));
 
@@ -115,6 +116,48 @@ describe('API Route: /api/parse-resume', () => {
     mockVerifyIdToken.mockResolvedValueOnce({ uid: 'user_1' });
     await handler(req, res);
     expect(aiQuota.consume).toHaveBeenCalledWith('user_1');
+  });
+
+  it('gives the import back when the AI cannot parse the file', async () => {
+    const { aiQuota } = await import('../src/utils/aiQuota');
+    const { GoogleGenAI } = await import('@google/genai');
+    vi.mocked(GoogleGenAI).mockImplementationOnce(function () {
+      return { models: { generateContent: vi.fn().mockRejectedValue(Object.assign(new Error('bad file'), { status: 400 })) } } as never;
+    });
+    mockVerifyIdToken.mockResolvedValueOnce({ uid: 'user_1' });
+
+    await handler(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(aiQuota.refund).toHaveBeenCalledExactlyOnceWith('user_1');
+  });
+
+  it('still reports the AI failure when giving the import back fails too', async () => {
+    const { aiQuota } = await import('../src/utils/aiQuota');
+    const { GoogleGenAI } = await import('@google/genai');
+    vi.mocked(GoogleGenAI).mockImplementationOnce(function () {
+      return { models: { generateContent: vi.fn().mockRejectedValue(Object.assign(new Error('bad file'), { status: 400 })) } } as never;
+    });
+    vi.mocked(aiQuota.refund).mockRejectedValueOnce(new Error('Upstash unreachable'));
+    mockVerifyIdToken.mockResolvedValueOnce({ uid: 'user_1' });
+
+    await handler(req, res);
+
+    expect(res.json).toHaveBeenCalledWith({ error: 'Failed to parse resume with AI.' });
+  });
+
+  it('does not count a request that never reaches the AI (no file, or no server key)', async () => {
+    const { aiQuota } = await import('../src/utils/aiQuota');
+    mockVerifyIdToken.mockResolvedValue({ uid: 'user_1' });
+
+    await handler({ ...req, body: {} }, res);
+    expect(res.status).toHaveBeenLastCalledWith(400);
+
+    process.env.GEMINI_API_KEY = '';
+    await handler(req, res);
+    expect(res.status).toHaveBeenLastCalledWith(412);
+
+    expect(aiQuota.consume).not.toHaveBeenCalled();
   });
 
   it('returns 429 with remaining 0 and the window end when the account has used its 5 imports', async () => {
