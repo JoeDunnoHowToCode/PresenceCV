@@ -215,8 +215,10 @@ export const ImportResumeModal: React.FC<ImportResumeModalProps> = ({ isOpen, on
       const errorStr = err.message || '';
       if (errorStr.includes('429')) {
         setError(t('importModal.errors.rateLimit', '目前解析人數過多，請稍後再試'));
-      } else if (errorStr.includes('Failed to parse resume with AI') || errorStr.includes('500') || errorStr.includes('504')) {
-        setError(t('importModal.errors.aiFailed', '無法解析此格式，建議您直接手動建立，或換一份純文字格式的 PDF 再試一次。'));
+      } else if (errorStr === 'UNREADABLE_FILE') {
+        setError(t('importModal.errors.unreadableFile'));
+      } else if (errorStr.includes('Failed to parse resume') || errorStr.includes('500') || errorStr.includes('504')) {
+        setError(t('importModal.errors.aiFailed'));
       } else {
         setError(errorStr || t('importModal.errors.unexpected'));
       }
