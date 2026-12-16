@@ -147,6 +147,24 @@ describe('API Route: /api/parse-resume', () => {
     expect(aiQuota.refund).toHaveBeenCalledExactlyOnceWith('user_1');
   });
 
+  // Google answers 400 for a bad file and for a bad API key alike; only the message tells them apart.
+  it.each([
+    ['The document has no pages.', 422, 'UNREADABLE_FILE'], // corrupt, empty or password-protected PDF
+    ['Request contains an invalid argument.', 422, 'UNREADABLE_FILE'], // corrupt image
+    ['API key not valid. Please pass a valid API key.', 500, 'Failed to parse resume with AI.'],
+  ])('blames the file only when Google could not read it: "%s" -> %i', async (message, status, error) => {
+    const { GoogleGenAI } = await import('@google/genai');
+    vi.mocked(GoogleGenAI).mockImplementationOnce(function () {
+      return { models: { generateContent: vi.fn().mockRejectedValue(Object.assign(new Error(message), { status: 400 })) } } as never;
+    });
+    mockVerifyIdToken.mockResolvedValueOnce({ uid: 'user_1' });
+
+    await handler(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(status);
+    expect(res.json).toHaveBeenCalledWith({ error });
+  });
+
   it('still reports the AI failure when giving the import back fails too', async () => {
     const { aiQuota } = await import('../src/utils/aiQuota');
     const { GoogleGenAI } = await import('@google/genai');

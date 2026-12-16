@@ -220,7 +220,8 @@
       "serverUnavailable": "AI service unavailable. Please ensure the server is configured with a valid API key.",
       "unexpected": "An unexpected error occurred during upload.",
       "rateLimit": "Too many resumes are being parsed right now. Please try again in a few minutes.",
-      "aiFailed": "We could not parse this format. Try a text-based PDF instead, or create your resume manually."
+      "aiFailed": "The import service had a problem. It usually isn't your file. Please try again later, or create your resume manually.",
+      "unreadableFile": "We couldn't read this file. It may be damaged or password-protected. Save it as a new PDF, or try a JPG or PNG image."
     },
     "privacyNotice": "Privacy Notice: Your file is processed securely in memory and deleted immediately after analysis. We do not store your original document. Please manually review the generated content after upload to ensure AI accuracy."
   },

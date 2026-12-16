@@ -163,6 +163,27 @@ describe('ImportResumeModal - Security Fixes (Token-Based API)', () => {
     });
   });
 
+  // ── Whose problem is it? ──────────
+  it.each([
+    ['the AI cannot open the file', 422, { error: 'UNREADABLE_FILE' }, /couldn't read this file/i],
+    ['the AI call fails', 500, { error: 'Failed to parse resume with AI.' }, /usually isn't your file/i],
+    ['the backend fails', 500, { error: 'Failed to parse resume on Vercel backend' }, /usually isn't your file/i],
+    ['the function crashes or times out', 504, null, /usually isn't your file/i],
+  ])('says whether to change the file or try later when %s', async (_case, status, body, message) => {
+    (useAuth as any).mockReturnValue({ user: { uid: 'normal_user' } });
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status,
+      json: async () => { if (!body) throw new SyntaxError('not JSON'); return body; }
+    });
+
+    render(<ImportResumeModal isOpen={true} onClose={() => {}} onImport={() => {}} />);
+    const file = new File(['dummy content'], 'resume.pdf', { type: 'application/pdf' });
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+  });
+
   // ── Drag and drop ──────────
   it('imports a file dropped on the upload area', async () => {
     (useAuth as any).mockReturnValue({ user: { uid: 'normal_user' } });
