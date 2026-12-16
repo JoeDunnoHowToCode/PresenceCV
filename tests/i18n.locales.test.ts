@@ -11,7 +11,8 @@ const REQUIRED_IMPORT_MODAL_KEYS = [
   ['loading', 'step2'],
   ['loading', 'step3'],
   ['errors', 'rateLimit'],
-  ['errors', 'aiFailed']
+  ['errors', 'aiFailed'],
+  ['errors', 'unreadableFile']
 ] as const;
 
 const lookup = (locale: Record<string, any>, path: readonly string[]) =>
