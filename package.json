@@ -83,6 +83,9 @@
   "overrides": {
     "@tailwindcss/typography": {
       "postcss-selector-parser": "^7.1.6"
+    },
+    "jwks-rsa": {
+      "jose": "^5.10.0"
     }
   },
   "lint-staged": {
