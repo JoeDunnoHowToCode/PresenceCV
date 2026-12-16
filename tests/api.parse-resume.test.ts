@@ -132,6 +132,20 @@ describe('API Route: /api/parse-resume', () => {
     expect(aiQuota.refund).toHaveBeenCalledExactlyOnceWith('user_1');
   });
 
+  it('does not count a request that never reaches the AI (no file, or no server key)', async () => {
+    const { aiQuota } = await import('../src/utils/aiQuota');
+    mockVerifyIdToken.mockResolvedValue({ uid: 'user_1' });
+
+    await handler({ ...req, body: {} }, res);
+    expect(res.status).toHaveBeenLastCalledWith(400);
+
+    process.env.GEMINI_API_KEY = '';
+    await handler(req, res);
+    expect(res.status).toHaveBeenLastCalledWith(412);
+
+    expect(aiQuota.consume).not.toHaveBeenCalled();
+  });
+
   it('returns 429 with remaining 0 and the window end when the account has used its 5 imports', async () => {
     const { aiQuota } = await import('../src/utils/aiQuota');
     const resetAt = Date.UTC(2026, 9, 19, 2, 0);
