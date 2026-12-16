@@ -13,7 +13,8 @@
  * - Returns 405 for non-POST methods
  * - Returns 429 { error: "AI_IMPORT_LIMIT", remaining, limit, resetAt } once the
  *   signed-in account has used its 5 imports in the current 24-hour window
- *   (src/utils/aiQuota.ts); accounts listed in admins/{uid} are not counted
+ *   (src/utils/aiQuota.ts); accounts listed in admins/{uid} are not counted.
+ *   Failed imports don't count: the quota is taken just before the AI call and given back if it fails
  * - Body size limit: 4MB (Vercel's hard limit is 4.5MB)
  *
  * AI Prompt:
@@ -89,17 +90,6 @@ export default async function handler(req: any, res: any) {
       return res.status(401).json({ error: "Unauthorized. Invalid ID token." });
     }
 
-    // Per-account quota (src/utils/aiQuota.ts), counted only after the user is known.
-    // Admins (admins/{uid} exists) are not counted; if that read fails, the import counts.
-    const isAdmin = await adminDb.collection('admins').doc(uid).get().then((snap) => snap.exists, () => false);
-    if (!isAdmin) {
-      const quota = await aiQuota.consume(uid);
-      if (!quota.allowed) {
-        // remaining / limit / resetAt let the import modal show a countdown.
-        return res.status(429).json({ error: "AI_IMPORT_LIMIT", remaining: quota.remaining, limit: quota.limit, resetAt: quota.resetAt });
-      }
-    }
-
     const { fileType, base64Data } = req.body;
 
     if (!base64Data || !fileType) {
@@ -111,6 +101,17 @@ export default async function handler(req: any, res: any) {
 
     if (isPlaceholderKey) {
       return res.status(412).json({ error: "NO_SERVER_KEY" });
+    }
+
+    // Per-account quota (src/utils/aiQuota.ts), counted only once the request is ready for the AI.
+    // Admins (admins/{uid} exists) are not counted; if that read fails, the import counts.
+    const isAdmin = await adminDb.collection('admins').doc(uid).get().then((snap) => snap.exists, () => false);
+    if (!isAdmin) {
+      const quota = await aiQuota.consume(uid);
+      if (!quota.allowed) {
+        // remaining / limit / resetAt let the import modal show a countdown.
+        return res.status(429).json({ error: "AI_IMPORT_LIMIT", remaining: quota.remaining, limit: quota.limit, resetAt: quota.resetAt });
+      }
     }
 
     const ai = new GoogleGenAI({ apiKey });
