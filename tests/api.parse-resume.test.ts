@@ -107,6 +107,21 @@ describe('API Route: /api/parse-resume', () => {
     }));
   });
 
+  it('asks gemini-3.5-flash-lite, without the sampling options it no longer accepts', async () => {
+    const { GoogleGenAI } = await import('@google/genai');
+    const generateContent = vi.fn().mockResolvedValue({ text: '{}' });
+    vi.mocked(GoogleGenAI).mockImplementationOnce(function () {
+      return { models: { generateContent } } as never;
+    });
+    mockVerifyIdToken.mockResolvedValueOnce({ uid: 'user_1' });
+
+    await handler(req, res);
+
+    const request = generateContent.mock.calls[0][0];
+    expect(request.model).toBe('gemini-3.5-flash-lite');
+    expect(request.config).not.toHaveProperty('temperature');
+  });
+
   it('counts the import against the signed-in account, and not at all for a bad token', async () => {
     const { aiQuota } = await import('../src/utils/aiQuota');
     mockVerifyIdToken.mockRejectedValueOnce(new Error('Invalid token'));
