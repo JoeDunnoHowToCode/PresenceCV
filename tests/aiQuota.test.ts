@@ -73,6 +73,16 @@ describe('AI-import quota', () => {
     expect(await quota.status('u1')).toEqual({ remaining: 5, limit: 5, resetAt: null });
   });
 
+  it('gives a failed import back, so it does not use up the quota', async () => {
+    const clock = { now: Date.UTC(2026, 9, 18, 2, 0) };
+    const quota = createAiQuota(fakeStore(clock), () => clock.now);
+    for (let i = 0; i < 5; i++) await quota.consume('u1');
+
+    await quota.refund('u1');
+
+    expect(await quota.consume('u1')).toMatchObject({ allowed: true, remaining: 0 });
+  });
+
   it('without Upstash: allows imports in development, rejects them in production', async () => {
     const quota = createAiQuota(null);
     expect(await quota.consume('u1')).toEqual({ allowed: true, remaining: 5, limit: 5, resetAt: null });
